@@ -1,0 +1,13 @@
+{
+  "studentName": "Ibrahim Ishaq Ibrahim",
+  "matricNumber": "UG22CSC1082",
+  "department": "Computer Science",
+  "university": "Northwest University Kano",
+  "projectTitle": "Campus Notice Board and Event Aggregator: a centralised webapp replacing physical bulletin boards to display departmental timetables , exam schedules and student club events.",
+  "supervisor": "Prof. Ahmad Baita Garko",
+  "techStack": [
+    "TypeScript",
+    "Next.js",
+    "Node.js Prisma"
+  ]
+}

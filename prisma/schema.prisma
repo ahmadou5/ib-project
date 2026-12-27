@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DEPARTMENT_PUBLISHER
+  CLUB_OFFICER
+  VIEWER
+}
+
+enum NoticeCategory {
+  TIMETABLE
+  EXAM_SCHEDULE
+  CLUB_EVENT
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(VIEWER)
+  departmentId  Int?
+  clubId        Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  department Department? @relation(fields: [departmentId], references: [id])
+  club       Club?       @relation(fields: [clubId], references: [id])
+  notices    Notice[]    @relation("PublisherNotices")
+
+  @@index([email])
+  @@index([role])
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  users       User[]
+  notices     Notice[] @relation("DepartmentNotices")
+
+  @@index([code])
+}
+
+model Club {
+  id        Int      @id @default(autoincrement())
+  name      String
+  description String?
+  createdAt DateTime @default(now())
+
+  users    User[]
+  notices  Notice[] @relation("ClubNotices")
+
+  @@index([name])
+}
+
+model Notice {
+  id          Int            @id @default(autoincrement())
+  title       String
+  body        String
+  category    NoticeCategory
+  startDate   DateTime
+  expiryDate  DateTime
+  archived    Boolean        @default(false)
+  publisherId Int
+  departmentId Int?
+  clubId      Int?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  publisher   User           @relation("PublisherNotices", fields: [publisherId], references: [id])
+  department  Department?    @relation("DepartmentNotices", fields: [departmentId], references: [id])
+  club        Club?          @relation("ClubNotices", fields: [clubId], references: [id])
+
+  @@index([category])
+  @@index([expiryDate])
+  @@index([archived])
+  @@index([createdAt])
+  @@index([departmentId])
+  @@index([clubId])
+}
+
