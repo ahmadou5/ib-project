@@ -8,7 +8,7 @@ import type {
 } from "@/src/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const BASE_TS = new Date("2026-11-24T08:00:00.000Z").getTime();
+const BASE_TS = new Date("2026-12-26T08:00:00.000Z").getTime();
 
 const isoOffset = (days: number) =>
   new Date(BASE_TS + days * DAY_MS).toISOString();

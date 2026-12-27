@@ -59,7 +59,7 @@ function findChromeBinary() {
 }
 
 const { chromium } = loadPlaywright();
-const PORT = process.env.PORT || "3456";
+const PORT = process.env.PORT || "3460";
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
 const OUT_DIR = path.resolve(process.cwd(), "chapters/figures");
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -67,26 +67,33 @@ fs.mkdirSync("/tmp/chrome-cfg", { recursive: true });
 fs.mkdirSync("/tmp/chrome-cache", { recursive: true });
 fs.mkdirSync("/tmp/chrome-home", { recursive: true });
 
-async function waitForServer(url, timeoutMs = 30000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // still starting
-    }
-    await new Promise((r) => setTimeout(r, 350));
-  }
-  throw new Error(`Timed out waiting for production server at ${url}`);
-}
-
 function startProdServer(port) {
-  const child = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-    cwd: process.cwd(),
-    stdio: ["ignore", "pipe", "pipe"],
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [path.resolve(process.cwd(), "node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)],
+      { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let logs = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`Timed out starting Next.js server on port ${port}:\n${logs}`));
+    }, 30000);
+    const onData = (chunk) => {
+      const text = chunk.toString();
+      logs += text;
+      if (text.includes("Ready in")) {
+        clearTimeout(timer);
+        resolve(child);
+      }
+    };
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Next.js server exited early (code ${code}):\n${logs}`));
+    });
   });
-  return child;
 }
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -118,13 +125,7 @@ async function main() {
   let server = null;
   if (!process.env.BASE_URL) {
     console.log(`Starting local production server on ${BASE_URL}...`);
-    server = startProdServer(PORT);
-    try {
-      await waitForServer(`${BASE_URL}/`);
-    } catch (err) {
-      server.kill("SIGTERM");
-      throw err;
-    }
+    server = await startProdServer(PORT);
   }
 
   const executablePath = findChromeBinary();
