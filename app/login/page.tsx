@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Link } from "@/app/components/ui/link";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -16,6 +15,7 @@ import {
 } from "@/app/components/ui/card";
 import { ThemeToggle } from "@/app/components/ui/theme-toggle";
 import { DUMMY_PASSWORD } from "@/src/lib/dummy-data";
+import { hardNavigate } from "@/src/lib/utils";
 import {
   Mail,
   Lock,
@@ -40,7 +40,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,14 +49,15 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
         body: JSON.stringify({ email, password }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Invalid email or password");
       }
-      router.push("/dashboard");
-      router.refresh();
+      hardNavigate("/dashboard");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

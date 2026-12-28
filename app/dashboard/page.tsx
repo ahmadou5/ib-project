@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Select } from "@/app/components/ui/select";
@@ -16,7 +16,8 @@ import type {
   SessionUser,
 } from "@/src/types";
 import { CATEGORY_LABEL, ROLE_LABELS } from "@/src/types";
-import { DUMMY_CURRENT_USER, DUMMY_DEPARTMENTS } from "@/src/lib/dummy-data";
+import { DUMMY_DEPARTMENTS } from "@/src/lib/dummy-data";
+import { hardNavigate } from "@/src/lib/utils";
 import {
   formatDateTime,
   formatShortDate,
@@ -79,8 +80,8 @@ export default function DashboardPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [archiving, setArchiving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const router = useRouter();
   const pathname = usePathname();
 
   const { notices, loading, error, refetch } = useNotices({
@@ -95,15 +96,21 @@ export default function DashboardPage() {
       if (active) setNowMs(Date.now());
     });
     Promise.all([
-      fetch("/api/auth/me", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
+      fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
+        .then(async (r) => ({ status: r.status, data: r.ok ? await r.json() : null }))
+        .catch(() => ({ status: 0, data: null })),
       fetch("/api/departments", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-    ]).then(([meData, deptData]) => {
+    ]).then(([meRes, deptData]) => {
       if (!active) return;
-      setUser(meData?.user || DUMMY_CURRENT_USER);
+      if (meRes.status === 401) {
+        hardNavigate("/login");
+        return;
+      }
+      if (meRes.data?.user) {
+        setUser(meRes.data.user);
+      }
       setDepartments(deptData?.departments || DUMMY_DEPARTMENTS);
     });
     return () => {
@@ -113,11 +120,16 @@ export default function DashboardPage() {
   }, []);
 
   const handleLogout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
     } finally {
-      router.push("/login");
-      router.refresh();
+      hardNavigate("/login");
     }
   };
 
@@ -143,11 +155,12 @@ export default function DashboardPage() {
     }
   };
 
-  const canPublish =
-    !user ||
-    user.role === "ADMIN" ||
-    user.role === "DEPARTMENT_PUBLISHER" ||
-    user.role === "CLUB_OFFICER";
+  const canPublish = Boolean(
+    user &&
+      (user.role === "ADMIN" ||
+        user.role === "DEPARTMENT_PUBLISHER" ||
+        user.role === "CLUB_OFFICER")
+  );
 
   const canArchiveSelected =
     selectedNotice &&
@@ -238,10 +251,11 @@ export default function DashboardPage() {
           variant="outline"
           size="sm"
           className="w-full justify-start"
+          disabled={signingOut}
           onClick={handleLogout}
         >
           <LogOut className="h-4 w-4" />
-          Sign out
+          {signingOut ? "Signing out…" : "Sign out"}
         </Button>
       </div>
     </div>
@@ -300,6 +314,19 @@ export default function DashboardPage() {
                   </Link>
                 </Button>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="lg:hidden"
+                disabled={signingOut}
+                onClick={handleLogout}
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </span>
+              </Button>
             </div>
           </div>
         </header>

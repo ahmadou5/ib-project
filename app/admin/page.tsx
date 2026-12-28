@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -21,6 +20,7 @@ import {
   DUMMY_USERS,
 } from "@/src/lib/dummy-data";
 import { formatShortDate } from "@/src/lib/date";
+import { hardNavigate } from "@/src/lib/utils";
 import {
   Shield,
   Users,
@@ -77,7 +77,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
 
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -121,11 +121,16 @@ export default function AdminPage() {
   }
 
   async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
     } finally {
-      router.push("/login");
-      router.refresh();
+      hardNavigate("/login");
     }
   }
 
@@ -237,9 +242,16 @@ export default function AdminPage() {
 
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={signingOut}
+              onClick={handleLogout}
+            >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Sign out</span>
+              <span className="hidden sm:inline">
+                {signingOut ? "Signing out…" : "Sign out"}
+              </span>
             </Button>
           </div>
         </div>
